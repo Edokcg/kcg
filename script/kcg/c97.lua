@@ -4,78 +4,101 @@ function s.initial_effect(c)
 	--xyz summon
 	Xyz.AddProcedure(c,nil,4,2)
 	c:EnableReviveLimit()
-	  --cannot destroyed
-		local e0=Effect.CreateEffect(c)
-	  e0:SetType(EFFECT_TYPE_SINGLE)
-	  e0:SetCode(EFFECT_INDESTRUCTABLE_BATTLE)
-	  e0:SetValue(s.indes)
-	  c:RegisterEffect(e0)
-	--material
+	  
+	--cannot destroyed
+	local e0=Effect.CreateEffect(c)
+	e0:SetType(EFFECT_TYPE_SINGLE)
+	e0:SetCode(EFFECT_INDESTRUCTABLE_BATTLE)
+	e0:SetValue(s.indes)
+	c:RegisterEffect(e0)
+
 	local e1=Effect.CreateEffect(c)
-	e1:SetDescription(aux.Stringid(48739166,0))
+	e1:SetDescription(aux.Stringid(id,3))
 	e1:SetType(EFFECT_TYPE_IGNITION)
-	e1:SetProperty(EFFECT_FLAG_CARD_TARGET)
 	e1:SetRange(LOCATION_MZONE)
 	e1:SetCountLimit(1)
-	e1:SetCost(Cost.AND(Cost.DetachFromSelf(1),s.cost))
-	e1:SetTarget(s.target)
-	e1:SetOperation(s.operation)
+	e1:SetCost(Cost.DetachFromSelf(1))
+	e1:SetTarget(s.efftg)
+	e1:SetOperation(s.effop)
 	c:RegisterEffect(e1)
+
 	--destroy replace
 	local e2=Effect.CreateEffect(c)
 	e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_CONTINUOUS)
-	e2:SetCode(EFFECT_DESTROY_REPLACE)
 	e2:SetProperty(EFFECT_FLAG_SINGLE_RANGE)
+	e2:SetCode(EFFECT_DESTROY_REPLACE)
 	e2:SetRange(LOCATION_MZONE)
-	e2:SetTarget(s.reptg)
-	e2:SetOperation(s.repop)
+	e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+		local c=e:GetHandler()
+		if chk==0 then return c:CheckRemoveOverlayCard(tp,1,REASON_EFFECT) and not c:IsReason(REASON_REPLACE) end
+		return Duel.SelectEffectYesNo(tp,c,96) and c:RemoveOverlayCard(tp,1,1,REASON_EFFECT)>0
+	end)
 	c:RegisterEffect(e2)
 end
 s.xyz_number=101
 s.listed_series = {0x48}
 
- function s.indes(e,c)
+function s.indes(e,c)
 	return not e:GetHandler():GetBattleTarget():IsSetCard(0x48) 
 	  and not e:GetHandler():GetBattleTarget():IsSetCard(0x1048) and not e:GetHandler():GetBattleTarget():IsSetCard(0x2048)
 end
-function s.desfilter(c)
-	return c:IsFaceup() and c:IsType(TYPE_MONSTER) and (not c:IsSetCard(0x48) or c:IsSetCard(0x1048))
+
+function s.gyfilter(c,tp)
+	return c:IsLevel(4) and Duel.IsExistingMatchingCard(s.thfilter,tp,LOCATION_DECK,0,1,nil,c:GetRace(),c:GetAttribute(),c:GetCode())
 end
-function s.descon(e)
+function s.thfilter(c,race,attr,code)
+	return c:IsLevel(4) and c:IsRace(race) and c:IsAttribute(attr) and not c:IsCode(code)
+end
+function s.efftg(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
 	local c=e:GetHandler()
-	return Duel.IsExistingMatchingCard(s.desfilter,c:GetControler(),0,LOCATION_MZONE,1,c)
-end
-function s.cost(e,tp,eg,ep,ev,re,r,rp,chk)
-	if chk==0 then return Duel.GetFlagEffect(tp,48739166)==0 end
-	Duel.RegisterFlagEffect(tp,97,RESET_PHASE+PHASE_END,0,1)
-end
-function s.filter(c)
-	return c:IsAbleToChangeControler()
-		and not c:IsType(TYPE_TOKEN)
-end
-function s.target(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
-	if chkc then return chkc:IsLocation(LOCATION_MZONE) and chkc:IsControler(1-tp) and s.filter(chkc) end
-	if chk==0 then return Duel.IsExistingTarget(s.filter,tp,0,LOCATION_MZONE,1,nil) end
-	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_XMATERIAL)
-	Duel.SelectTarget(tp,s.filter,tp,0,LOCATION_MZONE,1,1,nil)
-end
-function s.operation(e,tp,eg,ep,ev,re,r,rp)
-	local c=e:GetHandler()
-	local tc=Duel.GetFirstTarget()
-	if c:IsRelateToEffect(e) and tc:IsRelateToEffect(e) and not tc:IsImmuneToEffect(e) then
-		local og=tc:GetOverlayGroup()
-		if og:GetCount()>0 then
-			Duel.SendtoGrave(og,REASON_RULE)
-		end
-		Duel.Overlay(c,tc)
+	local cd=Chain.GetCurrentLink()>0 and e:GetChainData() or nil
+	if chkc then return cd and cd.choice==2 and chkc:IsLocation(LOCATION_MZONE) and chkc:IsControler(1-tp) and chkc:IsCanBeXyzMaterial(c,tp,REASON_EFFECT) end
+	--● Choose 1 Level 4 monster in your GY, except the detached material, and add 1 Level 4 monster with the same Type and Attribute, but a different name, from your Deck to your hand
+	-- local exc=cd and cd.cost_detached_materials:GetFirst() or nil
+	local option_1=Duel.IsExistingMatchingCard(s.gyfilter,tp,LOCATION_GRAVE,0,1,nil,tp)
+	--● Target 1 monster your opponent controls; attach it to this card
+	local option_2=c:IsXyzMonster() and Duel.IsExistingTarget(Card.IsCanBeXyzMaterial,tp,0,LOCATION_MZONE,1,nil,c,tp,REASON_EFFECT)
+	if chk==0 then return option_1 or option_2 end
+	cd.choice=Duel.SelectEffect(tp,
+		{option_1,aux.Stringid(id,1)},
+		{option_2,aux.Stringid(id,2)})
+	if cd.choice==1 then
+		--● Choose 1 Level 4 monster in your GY, except the detached material, and add 1 Level 4 monster with the same Type and Attribute, but a different name, from your Deck to your hand
+		e:SetCategory(CATEGORY_TOHAND+CATEGORY_SEARCH)
+		e:SetProperty(0)
+		-- exc:CreateEffectRelation(e)
+		Duel.SetOperationInfo(0,CATEGORY_TOHAND,nil,1,tp,LOCATION_DECK)
+	elseif cd.choice==2 then
+		--● Target 1 monster your opponent controls; attach it to this card
+		e:SetCategory(0)
+		e:SetProperty(EFFECT_FLAG_CARD_TARGET)
+		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_ATTACH)
+		Duel.SelectTarget(tp,Card.IsCanBeXyzMaterial,tp,0,LOCATION_MZONE,1,1,nil,c,tp,REASON_EFFECT)
 	end
 end
-function s.reptg(e,tp,eg,ep,ev,re,r,rp,chk)
-	if chk==0 then return e:GetHandler():CheckRemoveOverlayCard(tp,1,REASON_EFFECT+REASON_REPLACE) end
-	if Duel.SelectYesNo(tp,aux.Stringid(48739166,1)) then
-		return true
-	else return false end
-end
-function s.repop(e,tp,eg,ep,ev,re,r,rp)
-	e:GetHandler():RemoveOverlayCard(tp,1,1,REASON_EFFECT+REASON_REPLACE)
+function s.effop(e,tp,eg,ep,ev,re,r,rp)
+	local cd=e:GetChainData()
+	local choice=cd.choice
+	if choice==1 then
+		--● Choose 1 Level 4 monster in your GY, except the detached material, and add 1 Level 4 monster with the same Type and Attribute, but a different name, from your Deck to your hand
+		local detached_mat=cd.cost_detached_materials:GetFirst()
+		-- local exc=detached_mat:IsRelateToEffect(e) and detached_mat or nil
+		Duel.Hint(HINT_SELECTMSG,tp,aux.Stringid(id,3))
+		local gyc=Duel.SelectMatchingCard(tp,s.gyfilter,tp,LOCATION_GRAVE,0,1,1,nil,tp):GetFirst()
+		if not gyc then return end
+		Duel.HintSelection(gyc)
+		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_ATOHAND)
+		local g=Duel.SelectMatchingCard(tp,s.thfilter,tp,LOCATION_DECK,0,1,1,nil,gyc:GetRace(),gyc:GetAttribute(),gyc:GetCode())
+		if #g>0 then
+			Duel.SendtoHand(g,nil,REASON_EFFECT)
+			Duel.ConfirmCards(1-tp,g)
+		end
+	elseif choice==2 then
+		--● Target 1 monster your opponent controls; attach it to this card
+		local c=e:GetHandler()
+		local tc=Duel.GetFirstTarget()
+		if c:IsRelateToEffect(e) and tc:IsRelateToEffect(e) and tc:IsCanBeXyzMaterial(c,tp,REASON_EFFECT) then
+			Duel.Overlay(c,tc,true)
+		end
+	end
 end

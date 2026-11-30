@@ -36,12 +36,12 @@ function s.initial_effect(c)
 	c:RegisterEffect(e3)
 end
 s.listed_series={SET_PENDULUM_DRAGON,SET_XYZ_DRAGON,SET_SYNCHRO_DRAGON,SET_FUSION_DRAGON}
-s.listed_names={CARD_ZARC,20409757} --"Timegazer Magician"
+s.listed_names={CARD_ZARC,12289247}
 
 local ZARC_LOC = LOCATION_ONFIELD + LOCATION_GRAVE + LOCATION_HAND + LOCATION_EXTRA + LOCATION_DECK
 
 function s.rpfilter(c,e,tp)
-	return c:IsCode(20409757) and (not c:IsForbidden()
+	return c:IsPendulumMonster() and c:IsScale(8) and not c:IsCode(12289247) and (not c:IsForbidden()
 		or (Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and c:IsCanBeSpecialSummoned(e,0,tp,false,false)))
 end
 function s.rptg(e,tp,eg,ep,ev,re,r,rp,chk)

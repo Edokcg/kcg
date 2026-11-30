@@ -9,7 +9,6 @@ function s.initial_effect(c)
 	e0:SetCategory(CATEGORY_DESTROY+CATEGORY_SPECIAL_SUMMON)
 	e0:SetType(EFFECT_TYPE_IGNITION)
 	e0:SetRange(LOCATION_PZONE)
-	e0:SetCountLimit(1)
 	e0:SetTarget(s.rptg)
 	e0:SetOperation(s.rpop)
 	c:RegisterEffect(e0)
@@ -37,8 +36,8 @@ function s.initial_effect(c)
     e2:SetOperation(s.zarcop)
     c:RegisterEffect(e2)	
 end
-s.listed_series = {0x10f2, 0x2073, 0x2017, 0x1046}
-s.listed_names = {94415058, 13331639}
+s.listed_series = {0x10f2,0x2073,0x2017,0x1046}
+s.listed_names = {13331639,76794549}
 
 local ZARC_LOC = LOCATION_ONFIELD + LOCATION_GRAVE + LOCATION_HAND + LOCATION_EXTRA + LOCATION_DECK
 
@@ -185,9 +184,8 @@ function s.zarcop(e, tp, eg, ep, ev, re, r, rp)
     g:DeleteGroup()
 end
 
-
 function s.rpfilter(c,e,tp)
-	return c:IsCode(94415058) and (not c:IsForbidden()
+	return c:IsPendulumMonster() and c:IsScale(1) and not c:IsCode(76794549) and (not c:IsForbidden()
 		or (Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and c:IsCanBeSpecialSummoned(e,0,tp,false,false)))
 end
 function s.rptg(e,tp,eg,ep,ev,re,r,rp,chk)
